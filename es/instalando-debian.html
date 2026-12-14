@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Instalando Debian en un laboratorio casero</title>
+  <link rel="icon" type="image/x-icon" href="../favicon.png">
+  <meta name="description" content="Entrada de diario de un laboratorio casero que documenta dos instalaciones de VM Debian 13 Trixie — desatendida y manual — con configuración manual de red y particiones.">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+  <link rel="canonical" href="https://rachelviolet.github.io/violetoolkit/es/instalando-debian/">
+
+  <link rel="alternate" hreflang="en" href="https://rachelviolet.github.io/violetoolkit/en/installing-debian/">
+  <link rel="alternate" hreflang="pt-BR" href="https://rachelviolet.github.io/violetoolkit/pt/instalando-debian/">
+  <link rel="alternate" hreflang="es-UY" href="https://rachelviolet.github.io/violetoolkit/es/instalando-debian/">
+  <link rel="alternate" hreflang="x-default" href="https://rachelviolet.github.io/violetoolkit/en/installing-debian/">
+
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Instalando Debian en un laboratorio casero">
+  <meta property="og:description" content="Dos VM Debian 13 Trixie instaladas con netinstall — una desatendida y otra manual — con red manual y particiones personalizadas.">
+  <meta property="og:url" content="https://rachelviolet.github.io/violetoolkit/es/instalando-debian/">
+  <meta property="og:locale" content="es_UY">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="pt_BR">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Instalando Debian en un laboratorio casero">
+  <meta name="twitter:description" content="Dos VM Debian 13 Trixie — instalaciones desatendida y manual, red manual y planificación de particiones.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "@id": "https://rachelviolet.github.io/violetoolkit/es/instalando-debian/#article",
+        "headline": "Instalando Debian en un laboratorio casero",
+        "description": "Entrada de diario de un laboratorio casero que documenta dos instalaciones de VM Debian 13 Trixie — desatendida y manual — con configuración manual de red y particiones.",
+        "inLanguage": "es-UY",
+        "author": { "@type": "Organization", "name": "Raquel Soares" },
+        "publisher": { "@type": "Organization", "name": "Raquel Soares" },
+        "mainEntityOfPage": "https://rachelviolet.github.io/violetoolkit/es/instalando-debian/",
+        "datePublished": "2026-11-03",
+        "dateModified": "2026-11-03",
+        "about": [
+          { "@type": "Thing", "name": "Debian" },
+          { "@type": "Thing", "name": "Laboratorio casero" },
+          { "@type": "Thing", "name": "VirtualBox" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://rachelviolet.github.io/violetoolkit/es/instalando-debian/#faq",
+        "inLanguage": "es-UY",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "¿Por qué la instalación desatendida casi no hizo preguntas?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "El modo desatendido proporciona automáticamente la información del usuario y las opciones de instalación, así que el instalador avanza con mínimas preguntas. La contrapartida es un menor control sobre cada ajuste individual."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Por qué darle a /var su propia partición?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Una partición /var separada actúa como salvaguarda contra ataques de agotamiento de disco por registros. Si los registros llenan la partición, el resto del sistema sigue funcionando en lugar de que se llene el sistema de archivos raíz."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Por qué el ping funcionó incluso con la VM 2 apagada?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "El adaptador de red interna no se había agregado a la VM 2, así que la dirección quedaba efectivamente sin asignar. El aparente éxito revelaba una mala configuración en lugar de conectividad real."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --fg: #1a1a1a;
+      --muted: #555;
+      --accent: #0b5fff;
+      --bg: #ffffff;
+      --border: #e5e5e5;
+      --code-bg: #f4f4f4;
+      --max: 760px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.65;
+      color: var(--fg);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header.site {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lang-switch { display: flex; gap: .5rem; }
+    .lang-switch a {
+      border: 1px solid var(--border);
+      padding: .25rem .6rem;
+      border-radius: 6px;
+      font-size: .875rem;
+    }
+    .lang-switch a[aria-current="page"] {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    main { max-width: var(--max); margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.2; margin: 0 0 .75rem; }
+    h2 {
+      font-size: clamp(1.2rem, 2.6vw, 1.5rem);
+      line-height: 1.3;
+      margin: 2.25rem 0 .6rem;
+      padding-top: .25rem;
+      scroll-margin-top: 1rem;
+    }
+    h3 {
+      font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+      line-height: 1.35;
+      margin: 1.75rem 0 .5rem;
+      scroll-margin-top: 1rem;
+    }
+    p { margin: 0 0 1rem; }
+    ul, ol { margin: 0 0 1rem 1.25rem; padding: 0; }
+    li { margin: .35rem 0; }
+    .lead { font-size: 1.125rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .meta-line { font-size: .95rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .toc { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0 2rem; }
+    .toc h2 { margin: 0 0 .5rem; font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .toc ol { columns: 2; column-gap: 2rem; margin: 0; }
+    @media (max-width: 560px) { .toc ol { columns: 1; } }
+    .toc a { font-size: .95rem; }
+    .note { background: #fffbe6; border-left: 4px solid #f5c518; padding: .75rem 1rem; margin: 1rem 0; font-size: .95rem; }
+    .key-terms { background: #f0f6ff; border: 1px solid #cfe0ff; border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
+    .key-terms h2 { margin-top: 0; }
+    footer.site { border-top: 1px solid var(--border); padding: 1.25rem; text-align: center; color: var(--muted); font-size: .9rem; }
+    strong { font-weight: 600; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .85rem 1rem;
+      overflow-x: auto;
+      font-size: .9rem;
+      line-height: 1.5;
+      margin: 0 0 1rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: .9em;
+      background: var(--code-bg);
+      padding: .1em .35em;
+      border-radius: 4px;
+    }
+    pre code { background: none; padding: 0; font-size: inherit; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 1rem;
+      font-size: .95rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: .5rem .75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--code-bg); font-weight: 600; }
+    .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
+    #back-to-top {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 50;
+      width: 44px;
+      height: 44px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    #back-to-top:hover { transform: translateY(-2px); }
+    #back-to-top:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    #back-to-top.is-visible { display: inline-flex; }
+    @media (prefers-reduced-motion: reduce) {
+      #back-to-top { transition: none; }
+      #back-to-top:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site">
+  <nav aria-label="Idioma">
+    <div class="lang-switch">
+        <a href="../es/index.html">&lt;--</a>
+        <a href="../en/installing-debian.html" hreflang="en">EN</a>
+        <a href="../pt/instalando-debian.html" hreflang="pt-BR">PT</a>
+        <a href="../es/instalando-debian.html" hreflang="es-UY" aria-current="page">ES</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+<article lang="es-UY" aria-labelledby="title-es">
+
+  <h1 id="title-es">Instalando Debian en un laboratorio casero</h1>
+
+  <p class="lead">Entrada de diario de un laboratorio casero que documenta dos instalaciones de VM Debian 13 Trixie — una desatendida y otra manual — con configuración práctica de red y particiones.</p>
+
+  <p class="meta-line">
+    <strong>Fecha:</strong> 3 de noviembre de 2026<br>
+    <strong>Hora:</strong> 21:06 (GMT −03:00)
+  </p>
+
+  <nav class="toc" aria-label="Tabla de contenidos">
+    <h2>Contenido</h2>
+    <ol>
+      <li><a href="#deb-1">Resumen del proyecto</a></li>
+      <li><a href="#deb-2">Primera VM: instalación desatendida</a></li>
+      <li><a href="#deb-3">Segunda VM: instalación manual y configuración de red</a></li>
+      <li><a href="#deb-4">Acceso a sudo</a></li>
+      <li><a href="#deb-5">PATH y comandos administrativos</a></li>
+      <li><a href="#deb-6">Conectando las VM</a></li>
+      <li><a href="#deb-7">Resolviendo problemas de ping</a></li>
+      <li><a href="#deb-8">Conclusiones clave</a></li>
+    </ol>
+  </nav>
+
+  <section class="key-terms" aria-labelledby="key-terms-deb">
+    <h2 id="key-terms-deb">Términos clave de un vistazo</h2>
+    <ul>
+      <li><strong>Netinstall</strong> — instalador mínimo de Debian que obtiene paquetes de una fuente de red</li>
+      <li><strong>Red interna (Internal Network)</strong> — modo de adaptador de VirtualBox que conecta las VM solo entre sí</li>
+      <li><strong>Adaptador solo anfitrión (Host-Only)</strong> — modo de VirtualBox que conecta las VM con el anfitrión y entre sí</li>
+      <li><strong>Autoconfiguración DHCP</strong> — asignación automática de la configuración de red por un servidor DHCP</li>
+      <li><strong>Sudoers</strong> — el archivo de configuración que controla quién puede usar <code>sudo</code></li>
+      <li><strong>.bashrc</strong> — el archivo de inicio del intérprete de cada usuario, donde se definen PATH y alias</li>
+    </ul>
+  </section>
+
+  <section id="deb-1" aria-labelledby="deb-h-1">
+    <h2 id="deb-h-1">1. Resumen del proyecto</h2>
+    <p>Estoy construyendo un laboratorio casero para demostrar habilidades fundamentales de TI. Planeo documentar mi progreso, desde el uso básico de SSH hasta un sistema IAM completo.</p>
+    <ul>
+      <li><strong>Computadora anfitriona:</strong> Ubuntu 26.04 LTS</li>
+      <li><strong>Computadoras invitadas:</strong> dos VM Debian 13 Trixie instaladas con netinstall</li>
+    </ul>
+  </section>
+
+  <section id="deb-2" aria-labelledby="deb-h-2">
+    <h2 id="deb-h-2">2. Primera VM: instalación desatendida</h2>
+    <p>Comencé con una instalación desatendida del sistema operativo invitado. Tomó un tiempo, pero casi no hizo preguntas. Probablemente fue porque el modo desatendido proporcionó la información del usuario automáticamente.</p>
+    <p>Usé la instalación con interfaz gráfica: unos 7 GB.</p>
+  </section>
+
+  <section id="deb-3" aria-labelledby="deb-h-3">
+    <h2 id="deb-h-3">3. Segunda VM: instalación manual y configuración de red</h2>
+    <p>Para la segunda VM, deshabilité el adaptador de red y resolví el problema de autoconfiguración DHCP sin volver a habilitarlo, configurando la red manualmente. Consulté guías en línea para determinar qué ingresar en “dirección IP”. Con un adaptador de Red interna en VirtualBox, se puede asignar una dirección IP arbitraria.</p>
+    <p>La instalación fue rápida.</p>
+
+    <h3>Configuración de red</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Parámetro</th><th>Valor</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>IP</td><td>10.0.0.12</td></tr>
+          <tr><td>Máscara de subred</td><td>255.255.255.0</td></tr>
+          <tr><td>Puerta de enlace</td><td>en blanco</td></tr>
+          <tr><td>Dominio</td><td>test</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Configuración de particiones</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Punto de montaje</th><th>Tamaño</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>/boot</code></td><td>510,7 MB</td></tr>
+          <tr><td><code>swap</code></td><td>2,0 GB</td></tr>
+          <tr><td><code>/</code> raíz</td><td>10,0 GB</td></tr>
+          <tr><td><code>/var</code></td><td>3,6 GB</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Le di a <code>/var</code> su propia partición como salvaguarda contra ataques de agotamiento de disco por registros.</p>
+  </section>
+
+  <section id="deb-4" aria-labelledby="deb-h-4">
+    <h2 id="deb-h-4">4. Acceso a sudo</h2>
+    <ul>
+      <li><strong>Primera VM:</strong> edité manualmente el archivo <code>/etc/sudoers</code>.</li>
+      <li><strong>Segunda VM:</strong> usé <code>usermod -aG sudo debian2</code> en lugar de actualizar el archivo sudoers manualmente.</li>
+    </ul>
+  </section>
+
+  <section id="deb-5" aria-labelledby="deb-h-5">
+    <h2 id="deb-h-5">5. PATH y comandos administrativos</h2>
+    <p>Algunos comandos no parecen estar disponibles como en las distribuciones de escritorio — comandos como <code>poweroff</code> y <code>usermod</code>.</p>
+    <p>Fue la primera vez que edité <code>~/.bashrc</code> en la carpeta personal para agregar:</p>
+    <pre><code>export PATH=$PATH:/usr/sbin:/sbin</code></pre>
+    <p>Luego:</p>
+    <pre><code>source ~/.bashrc</code></pre>
+  </section>
+
+  <section id="deb-6" aria-labelledby="deb-h-6">
+    <h2 id="deb-h-6">6. Conectando las VM</h2>
+    <p>En la VM 2, asigné una dirección al adaptador interno:</p>
+    <pre><code>sudo ip addr add 10.0.0.102/24 dev enp0s8</code></pre>
+    <p>Y habilité el adaptador de Red interna:</p>
+    <pre><code>sudo ip link set dev enp0s8 up</code></pre>
+    <p>Luego, probé la conectividad desde la VM 1:</p>
+    <pre><code>ping 10.0.0.102</code></pre>
+    <p>¡Funcionó! Incluso con la VM 2 apagada.</p>
+    <p>…Así fue como descubrí que me había olvidado de agregar el adaptador de Red interna a la VM 2.</p>
+  </section>
+
+  <section id="deb-7" aria-labelledby="deb-h-7">
+    <h2 id="deb-h-7">7. Resolviendo problemas de ping</h2>
+    <p>Cambié ambas VM a un adaptador de red Solo anfitrión.</p>
+    <p>En la VM 2, edité <code>/etc/network/interfaces</code> y agregué:</p>
+    <pre><code>auto (nombre del adaptador)
+iface (nombre del adaptador) inet static
+    address 192.158.56.102
+    netmask 255.255.255.0</code></pre>
+    <p>Luego, reinicié la red:</p>
+    <pre><code>sudo systemctl restart networking</code></pre>
+    <p>Después de estos comandos, todo funcionó como se esperaba.</p>
+  </section>
+
+  <section id="deb-8" aria-labelledby="deb-h-8">
+    <h2 id="deb-h-8">8. Conclusiones clave</h2>
+    <ul>
+      <li><strong>Verificar la conexión del adaptador, no solo el ping.</strong> Un ping exitoso puede ocultar un adaptador virtual desconectado o mal configurado.</li>
+      <li><strong>La configuración manual es un buen respaldo.</strong> Deshabilitar el adaptador y configurar la red a mano evitó por completo el problema de autoconfiguración DHCP.</li>
+      <li><strong>Separar <code>/var</code> para limitar daños.</strong> Una partición dedicada contiene el crecimiento de los registros para que el sistema de archivos raíz se mantenga saludable.</li>
+      <li><strong>Conocer ambas vías de sudo.</strong> Editar <code>/etc/sudoers</code> y usar <code>usermod -aG sudo</code> funcionan; el método del grupo es más seguro y rápido.</li>
+      <li><strong>El PATH importa en instalaciones mínimas.</strong> Agregar <code>/usr/sbin</code> y <code>/sbin</code> al PATH en <code>~/.bashrc</code> restaura los comandos administrativos.</li>
+    </ul>
+  </section>
+
+  <section>
+    <a href="./ssh-y-permisos-de-archivo.html">Parte 2. Conexión SSH y permisos de archivo: diario de un laboratorio casero</a>
+  </section>
+
+</article>
+</main>
+
+<footer class="site">
+  <p>© 2026 Raquel Soares. Diario de laboratorio disponible en inglés, portugués brasileño y español uruguayo.</p>
+</footer>
+
+<button id="back-to-top" type="button" aria-label="Volver arriba" title="Volver arriba">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="6 15 12 9 18 15"></polyline>
+  </svg>
+</button>
+<script>
+  (function () {
+    var btn = document.getElementById('back-to-top');
+    if (!btn) return;
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var threshold = 300;
+
+    function toggle() {
+      if (window.scrollY > threshold) {
+        btn.classList.add('is-visible');
+      } else {
+        btn.classList.remove('is-visible');
+      }
+    }
+
+    btn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+
+    window.addEventListener('scroll', toggle, { passive: true });
+    toggle();
+  })();
+</script>
+</body>
+</html>

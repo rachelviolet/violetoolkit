@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Installing Debian in a Home Lab</title>
+  <link rel="icon" type="image/x-icon" href="../favicon.png">
+  <meta name="description" content="A home lab journal entry documenting two Debian 13 Trixie VM installations — unattended and manual — with manual network and partition configuration.">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+  <link rel="canonical" href="https://rachelviolet.github.io/violetoolkit/en/installing-debian/">
+
+  <link rel="alternate" hreflang="en" href="https://rachelviolet.github.io/violetoolkit/en/installing-debian/">
+  <link rel="alternate" hreflang="pt-BR" href="https://rachelviolet.github.io/violetoolkit/pt/instalando-debian/">
+  <link rel="alternate" hreflang="es-UY" href="https://rachelviolet.github.io/violetoolkit/es/instalando-debian/">
+  <link rel="alternate" hreflang="x-default" href="https://rachelviolet.github.io/violetoolkit/en/installing-debian/">
+
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Installing Debian in a Home Lab">
+  <meta property="og:description" content="Two Debian 13 Trixie VMs installed with netinstall — one unattended, one manual — with manual networking and custom partitions.">
+  <meta property="og:url" content="https://rachelviolet.github.io/violetoolkit/en/installing-debian/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="pt_BR">
+  <meta property="og:locale:alternate" content="es_UY">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Installing Debian in a Home Lab">
+  <meta name="twitter:description" content="Two Debian 13 Trixie VMs — unattended and manual installs, manual networking, and partition planning.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "@id": "https://rachelviolet.github.io/violetoolkit/en/installing-debian/#article",
+        "headline": "Installing Debian in a Home Lab",
+        "description": "A home lab journal entry documenting two Debian 13 Trixie VM installations — unattended and manual — with manual network and partition configuration.",
+        "inLanguage": "en",
+        "author": { "@type": "Organization", "name": "Raquel Soares" },
+        "publisher": { "@type": "Organization", "name": "Raquel Soares" },
+        "mainEntityOfPage": "https://rachelviolet.github.io/violetoolkit/en/installing-debian/",
+        "datePublished": "2026-11-03",
+        "dateModified": "2026-11-03",
+        "about": [
+          { "@type": "Thing", "name": "Debian" },
+          { "@type": "Thing", "name": "Home lab" },
+          { "@type": "Thing", "name": "VirtualBox" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://rachelviolet.github.io/violetoolkit/en/installing-debian/#faq",
+        "inLanguage": "en",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why did the unattended installation ask almost no questions?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Unattended mode supplies user information and installation choices automatically, so the installer proceeds with minimal prompts. The trade-off is less control over individual settings."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why give /var its own partition?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A separate /var partition acts as a safeguard against log-disk exhaustion attacks. If logs fill the partition, the rest of the system keeps running instead of the root filesystem filling up."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why did ping succeed even after VM 2 was down?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The Internal Network adapter had not been added to VM 2, so the address was effectively unassigned. The apparent success revealed a misconfiguration rather than real connectivity."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --fg: #1a1a1a;
+      --muted: #555;
+      --accent: #0b5fff;
+      --bg: #ffffff;
+      --border: #e5e5e5;
+      --code-bg: #f4f4f4;
+      --max: 760px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.65;
+      color: var(--fg);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header.site {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lang-switch { display: flex; gap: .5rem; }
+    .lang-switch a {
+      border: 1px solid var(--border);
+      padding: .25rem .6rem;
+      border-radius: 6px;
+      font-size: .875rem;
+    }
+    .lang-switch a[aria-current="page"] {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    main { max-width: var(--max); margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.2; margin: 0 0 .75rem; }
+    h2 {
+      font-size: clamp(1.2rem, 2.6vw, 1.5rem);
+      line-height: 1.3;
+      margin: 2.25rem 0 .6rem;
+      padding-top: .25rem;
+      scroll-margin-top: 1rem;
+    }
+    h3 {
+      font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+      line-height: 1.35;
+      margin: 1.75rem 0 .5rem;
+      scroll-margin-top: 1rem;
+    }
+    p { margin: 0 0 1rem; }
+    ul, ol { margin: 0 0 1rem 1.25rem; padding: 0; }
+    li { margin: .35rem 0; }
+    .lead { font-size: 1.125rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .meta-line { font-size: .95rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .toc { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0 2rem; }
+    .toc h2 { margin: 0 0 .5rem; font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .toc ol { columns: 2; column-gap: 2rem; margin: 0; }
+    @media (max-width: 560px) { .toc ol { columns: 1; } }
+    .toc a { font-size: .95rem; }
+    .note { background: #fffbe6; border-left: 4px solid #f5c518; padding: .75rem 1rem; margin: 1rem 0; font-size: .95rem; }
+    .key-terms { background: #f0f6ff; border: 1px solid #cfe0ff; border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
+    .key-terms h2 { margin-top: 0; }
+    footer.site { border-top: 1px solid var(--border); padding: 1.25rem; text-align: center; color: var(--muted); font-size: .9rem; }
+    strong { font-weight: 600; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .85rem 1rem;
+      overflow-x: auto;
+      font-size: .9rem;
+      line-height: 1.5;
+      margin: 0 0 1rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: .9em;
+      background: var(--code-bg);
+      padding: .1em .35em;
+      border-radius: 4px;
+    }
+    pre code { background: none; padding: 0; font-size: inherit; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 1rem;
+      font-size: .95rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: .5rem .75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--code-bg); font-weight: 600; }
+    .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
+    #back-to-top {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 50;
+      width: 44px;
+      height: 44px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    #back-to-top:hover { transform: translateY(-2px); }
+    #back-to-top:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    #back-to-top.is-visible { display: inline-flex; }
+    @media (prefers-reduced-motion: reduce) {
+      #back-to-top { transition: none; }
+      #back-to-top:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site">
+  <nav aria-label="Language">
+    <div class="lang-switch">
+        <a href="../en/index.html">&lt;--</a>
+        <a href="../en/installing-debian.html" hreflang="en" aria-current="page">EN</a>
+        <a href="../pt/instalando-debian.html" hreflang="pt-BR">PT</a>
+        <a href="../es/instalando-debian.html" hreflang="es-UY">ES</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+<article lang="en" aria-labelledby="title-en">
+
+  <h1 id="title-en">Installing Debian in a Home Lab</h1>
+
+  <p class="lead">A home lab journal entry documenting two Debian 13 Trixie VM installations — one unattended, one manual — with hands-on network and partition configuration.</p>
+
+  <p class="meta-line">
+    <strong>Date:</strong> November 3, 2026<br>
+    <strong>Time:</strong> 21:06 (GMT −03:00)
+  </p>
+
+  <nav class="toc" aria-label="Table of contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#deb-1">Project overview</a></li>
+      <li><a href="#deb-2">First VM: unattended installation</a></li>
+      <li><a href="#deb-3">Second VM: manual installation and network setup</a></li>
+      <li><a href="#deb-4">Sudo access</a></li>
+      <li><a href="#deb-5">PATH and administrative commands</a></li>
+      <li><a href="#deb-6">Connecting the VMs</a></li>
+      <li><a href="#deb-7">Fixing ping issues</a></li>
+      <li><a href="#deb-8">Key takeaways</a></li>
+    </ol>
+  </nav>
+
+  <section class="key-terms" aria-labelledby="key-terms-deb">
+    <h2 id="key-terms-deb">Key terms at a glance</h2>
+    <ul>
+      <li><strong>Netinstall</strong> — minimal Debian installer that pulls packages from a network source</li>
+      <li><strong>Internal Network</strong> — VirtualBox adapter mode that connects VMs only to each other</li>
+      <li><strong>Host-Only adapter</strong> — VirtualBox mode that connects VMs to the host and each other</li>
+      <li><strong>DHCP autoconfiguration</strong> — automatic assignment of network settings by a DHCP server</li>
+      <li><strong>Sudoers</strong> — the configuration file that controls who may use <code>sudo</code></li>
+      <li><strong>.bashrc</strong> — the per-user shell startup file where PATH and aliases are defined</li>
+    </ul>
+  </section>
+
+  <section id="deb-1" aria-labelledby="deb-h-1">
+    <h2 id="deb-h-1">1. Project overview</h2>
+    <p>I am building a home lab to demonstrate fundamental IT skills. I plan to document my progress, from basic SSH usage to a complete IAM system.</p>
+    <ul>
+      <li><strong>Host computer:</strong> Ubuntu 26.04 LTS</li>
+      <li><strong>Guest computers:</strong> two Debian 13 Trixie VMs installed with netinstall</li>
+    </ul>
+  </section>
+
+  <section id="deb-2" aria-labelledby="deb-h-2">
+    <h2 id="deb-h-2">2. First VM: unattended installation</h2>
+    <p>I started with an unattended guest OS installation. It took a while, but it asked almost no questions. This was probably because unattended mode supplied user information automatically.</p>
+    <p>I used the GUI install: about 7 GB.</p>
+  </section>
+
+  <section id="deb-3" aria-labelledby="deb-h-3">
+    <h2 id="deb-h-3">3. Second VM: manual installation and network setup</h2>
+    <p>For the second VM, I disabled the network adapter and handled the DHCP network autoconfiguration issue without re-enabling it by configuring the network manually. I used online guides to determine what to enter for “IP address.” With an Internal Network adapter in VirtualBox, you can assign an arbitrary IP address.</p>
+    <p>The installation was quick.</p>
+
+    <h3>Network configuration</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Setting</th><th>Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>IP</td><td>10.0.0.12</td></tr>
+          <tr><td>Subnet mask</td><td>255.255.255.0</td></tr>
+          <tr><td>Gateway</td><td>blank</td></tr>
+          <tr><td>Domain</td><td>test</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Partition configuration</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Mount point</th><th>Size</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>/boot</code></td><td>510.7 MB</td></tr>
+          <tr><td><code>swap</code></td><td>2.0 GB</td></tr>
+          <tr><td><code>/</code> root</td><td>10.0 GB</td></tr>
+          <tr><td><code>/var</code></td><td>3.6 GB</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>I gave <code>/var</code> its own partition as a safeguard against log-disk exhaustion attacks.</p>
+  </section>
+
+  <section id="deb-4" aria-labelledby="deb-h-4">
+    <h2 id="deb-h-4">4. Sudo access</h2>
+    <ul>
+      <li><strong>First VM:</strong> I manually edited the <code>/etc/sudoers</code> file.</li>
+      <li><strong>Second VM:</strong> I used <code>usermod -aG sudo debian2</code> instead of updating the sudoers file manually.</li>
+    </ul>
+  </section>
+
+  <section id="deb-5" aria-labelledby="deb-h-5">
+    <h2 id="deb-h-5">5. PATH and administrative commands</h2>
+    <p>Some commands don’t appear to be available as they are on home distros — commands like <code>poweroff</code> and <code>usermod</code>.</p>
+    <p>This was my first time editing <code>~/.bashrc</code> in the home folder to add:</p>
+    <pre><code>export PATH=$PATH:/usr/sbin:/sbin</code></pre>
+    <p>Then:</p>
+    <pre><code>source ~/.bashrc</code></pre>
+  </section>
+
+  <section id="deb-6" aria-labelledby="deb-h-6">
+    <h2 id="deb-h-6">6. Connecting the VMs</h2>
+    <p>In VM 2, I assigned an address to the internal adapter:</p>
+    <pre><code>sudo ip addr add 10.0.0.102/24 dev enp0s8</code></pre>
+    <p>And enabled the Internal Network Adapter:</p>
+    <pre><code>sudo ip link set dev enp0s8 up</code></pre>
+    <p>Then, I tested connectivity from VM 1:</p>
+    <pre><code>ping 10.0.0.102</code></pre>
+    <p>It worked! Even after VM 2 was down.</p>
+    <p>…That is how I found out I had forgotten to add the Internal Network adapter to VM 2.</p>
+  </section>
+
+  <section id="deb-7" aria-labelledby="deb-h-7">
+    <h2 id="deb-h-7">7. Fixing ping issues</h2>
+    <p>I switched both VMs to a Host-Only network adapter.</p>
+    <p>In VM 2, I edited <code>/etc/network/interfaces</code> and added:</p>
+    <pre><code>auto (adapter name)
+iface (adapter name) inet static
+    address 192.158.56.102
+    netmask 255.255.255.0</code></pre>
+    <p>Then, I restarted networking:</p>
+    <pre><code>sudo systemctl restart networking</code></pre>
+    <p>After these commands, everything ran as intended.</p>
+  </section>
+
+  <section id="deb-8" aria-labelledby="deb-h-8">
+    <h2 id="deb-h-8">8. Key takeaways</h2>
+    <ul>
+      <li><strong>Verify adapter attachment, not just ping.</strong> A successful ping can hide a detached or misconfigured virtual adapter.</li>
+      <li><strong>Manual config is a useful fallback.</strong> Disabling the adapter and configuring networking by hand avoided the DHCP autoconfiguration issue entirely.</li>
+      <li><strong>Separate <code>/var</code> to limit damage.</strong> A dedicated partition contains log growth so the root filesystem stays healthy.</li>
+      <li><strong>Know both sudo paths.</strong> Editing <code>/etc/sudoers</code> and using <code>usermod -aG sudo</code> both work; the group method is safer and faster.</li>
+      <li><strong>PATH matters on minimal installs.</strong> Adding <code>/usr/sbin</code> and <code>/sbin</code> to PATH in <code>~/.bashrc</code> restores administrative commands.</li>
+    </ul>
+  </section>
+
+  <section>
+    <a href="./ssh-and-file-permissions.html">Part 2. SSH Connection and File Permissions: A Home Lab Journal</a>
+  </section>
+
+</article>
+</main>
+
+<footer class="site">
+  <p>© 2026 Raquel Soares. Lab journal available in English, Brazilian Portuguese, and Uruguayan Spanish.</p>
+</footer>
+
+<button id="back-to-top" type="button" aria-label="Back to top" title="Back to top">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="6 15 12 9 18 15"></polyline>
+  </svg>
+</button>
+<script>
+  (function () {
+    var btn = document.getElementById('back-to-top');
+    if (!btn) return;
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var threshold = 300;
+
+    function toggle() {
+      if (window.scrollY > threshold) {
+        btn.classList.add('is-visible');
+      } else {
+        btn.classList.remove('is-visible');
+      }
+    }
+
+    btn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+
+    window.addEventListener('scroll', toggle, { passive: true });
+    toggle();
+  })();
+</script>
+</body>
+</html>

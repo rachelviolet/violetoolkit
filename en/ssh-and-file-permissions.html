@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>SSH Connection and File Permissions: A Home Lab Journal</title>
+  <link rel="icon" type="image/x-icon" href="../favicon.png">
+  <meta name="description" content="A home lab journal entry covering SSH setup between two Debian VMs, port changes, root login restrictions, key-based authentication, and scoped file permissions.">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+  <link rel="canonical" href="https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/">
+
+  <link rel="alternate" hreflang="en" href="https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/">
+  <link rel="alternate" hreflang="pt-BR" href="https://rachelviolet.github.io/violetoolkit/pt/ssh-e-permissoes-de-arquivo/">
+  <link rel="alternate" hreflang="es-UY" href="https://rachelviolet.github.io/violetoolkit/es/ssh-y-permisos-de-archivo/">
+  <link rel="alternate" hreflang="x-default" href="https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/">
+
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="SSH Connection and File Permissions: A Home Lab Journal">
+  <meta property="og:description" content="SSH between two Debian VMs: custom port, no root login, key-based auth, and scoped file permissions for a restricted user.">
+  <meta property="og:url" content="https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="pt_BR">
+  <meta property="og:locale:alternate" content="es_UY">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSH Connection and File Permissions: A Home Lab Journal">
+  <meta name="twitter:description" content="SSH hardening and scoped permissions between two Debian VMs — documented step by step.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "@id": "https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/#article",
+        "headline": "SSH Connection and File Permissions: A Home Lab Journal",
+        "description": "A home lab journal entry covering SSH setup between two Debian VMs, port changes, root login restrictions, key-based authentication, and scoped file permissions.",
+        "inLanguage": "en",
+        "author": { "@type": "Organization", "name": "Raquel Soares" },
+        "publisher": { "@type": "Organization", "name": "Raquel Soares" },
+        "mainEntityOfPage": "https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/",
+        "datePublished": "2026-11-06",
+        "dateModified": "2026-11-06",
+        "about": [
+          { "@type": "Thing", "name": "SSH" },
+          { "@type": "Thing", "name": "File permissions" },
+          { "@type": "Thing", "name": "Debian" },
+          { "@type": "Thing", "name": "Home lab" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/#faq",
+        "inLanguage": "en",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why change the SSH port from 22 to 143?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Changing the port reduces the volume of automated scanning and brute-force attempts that target the default SSH port. It is a small hardening measure, not a replacement for key-based authentication."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why did vboxuser need a home directory?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The user was created with -M (no home directory), so SSH had nowhere to store or read authorized_keys. Creating /home/vboxuser and pointing the user's home there with usermod -m -d allowed key-based login to work."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why use chmod 755 on a home folder and 700 on a secrets file?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "chmod 755 lets others traverse and read the directory while only the owner writes. chmod 700 on the secrets file restricts read, write, and execute to the owner alone, so other users cannot open it."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "@id": "https://rachelviolet.github.io/violetoolkit/en/ssh-and-file-permissions/#ssh-hardening",
+        "inLanguage": "en",
+        "name": "SSH Hardening Steps for the Home Lab",
+        "step": [
+          { "@type": "HowToStep", "position": 1, "text": "Install openssh-server and openssh-client." },
+          { "@type": "HowToStep", "position": 2, "text": "Start and enable the ssh service." },
+          { "@type": "HowToStep", "position": 3, "text": "Change the port from 22 to 143 in sshd_config." },
+          { "@type": "HowToStep", "position": 4, "text": "Set PermitRootLogin to no." },
+          { "@type": "HowToStep", "position": 5, "text": "Generate a 4096-bit RSA key and copy it with ssh-copy-id." },
+          { "@type": "HowToStep", "position": 6, "text": "Enable PubkeyAuthentication and disable PasswordAuthentication." }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --fg: #1a1a1a;
+      --muted: #555;
+      --accent: #0b5fff;
+      --bg: #ffffff;
+      --border: #e5e5e5;
+      --code-bg: #f4f4f4;
+      --max: 760px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.65;
+      color: var(--fg);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header.site {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lang-switch { display: flex; gap: .5rem; }
+    .lang-switch a {
+      border: 1px solid var(--border);
+      padding: .25rem .6rem;
+      border-radius: 6px;
+      font-size: .875rem;
+    }
+    .lang-switch a[aria-current="page"] {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    main { max-width: var(--max); margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.2; margin: 0 0 .75rem; }
+    h2 {
+      font-size: clamp(1.2rem, 2.6vw, 1.5rem);
+      line-height: 1.3;
+      margin: 2.25rem 0 .6rem;
+      padding-top: .25rem;
+      scroll-margin-top: 1rem;
+    }
+    h3 {
+      font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+      line-height: 1.35;
+      margin: 1.75rem 0 .5rem;
+      scroll-margin-top: 1rem;
+    }
+    p { margin: 0 0 1rem; }
+    ul, ol { margin: 0 0 1rem 1.25rem; padding: 0; }
+    li { margin: .35rem 0; }
+    .lead { font-size: 1.125rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .meta-line { font-size: .95rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .toc { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0 2rem; }
+    .toc h2 { margin: 0 0 .5rem; font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .toc ol { columns: 2; column-gap: 2rem; margin: 0; }
+    @media (max-width: 560px) { .toc ol { columns: 1; } }
+    .toc a { font-size: .95rem; }
+    .note { background: #fffbe6; border-left: 4px solid #f5c518; padding: .75rem 1rem; margin: 1rem 0; font-size: .95rem; }
+    .key-terms { background: #f0f6ff; border: 1px solid #cfe0ff; border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
+    .key-terms h2 { margin-top: 0; }
+    footer.site { border-top: 1px solid var(--border); padding: 1.25rem; text-align: center; color: var(--muted); font-size: .9rem; }
+    strong { font-weight: 600; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .85rem 1rem;
+      overflow-x: auto;
+      font-size: .9rem;
+      line-height: 1.5;
+      margin: 0 0 1rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: .9em;
+      background: var(--code-bg);
+      padding: .1em .35em;
+      border-radius: 4px;
+    }
+    pre code { background: none; padding: 0; font-size: inherit; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 1rem;
+      font-size: .95rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: .5rem .75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--code-bg); font-weight: 600; }
+    .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
+    #back-to-top {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 50;
+      width: 44px;
+      height: 44px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    #back-to-top:hover { transform: translateY(-2px); }
+    #back-to-top:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    #back-to-top.is-visible { display: inline-flex; }
+    @media (prefers-reduced-motion: reduce) {
+      #back-to-top { transition: none; }
+      #back-to-top:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site">
+  <nav aria-label="Language">
+    <div class="lang-switch">
+        <a href="../en/index.html">&lt;--</a>
+        <a href="../en/ssh-and-file-permissions.html" hreflang="en" aria-current="page">EN</a>
+        <a href="../pt/ssh-e-permissoes-de-arquivo.html" hreflang="pt-BR">PT</a>
+        <a href="../es/ssh-y-permisos-de-archivo.html" hreflang="es-UY">ES</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+<article lang="en" aria-labelledby="title-en">
+
+  <h1 id="title-en">SSH Connection and File Permissions: A Home Lab Journal</h1>
+
+  <p class="lead">Setting up SSH between two Debian VMs, hardening the server with a custom port and key-based auth, and scoping a restricted user’s access to specific files.</p>
+
+  <p class="meta-line">
+    <strong>Date:</strong> November 6, 2026<br>
+    <strong>Time:</strong> 10:48 (GMT −03:00)
+  </p>
+
+  <nav class="toc" aria-label="Table of contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#ssh-1">Preparation</a></li>
+      <li><a href="#ssh-2">Changed port 22 to 143</a></li>
+      <li><a href="#ssh-3">Disabled root login</a></li>
+      <li><a href="#ssh-4">Switched to key-based authentication</a></li>
+      <li><a href="#ssh-5">File operations and scoped permissions</a></li>
+      <li><a href="#ssh-6">Key takeaways</a></li>
+    </ol>
+  </nav>
+
+  <section class="key-terms" aria-labelledby="key-terms-ssh">
+    <h2 id="key-terms-ssh">Key terms at a glance</h2>
+    <ul>
+      <li><strong>sshd_config</strong> — the OpenSSH server configuration file</li>
+      <li><strong>PermitRootLogin</strong> — setting that controls whether root may log in over SSH</li>
+      <li><strong>PubkeyAuthentication</strong> — SSH login using a cryptographic key pair instead of a password</li>
+      <li><strong>ssh-copy-id</strong> — utility that installs a public key on a remote server</li>
+      <li><strong>chmod</strong> — command that sets read, write, and execute permissions on files</li>
+      <li><strong>usermod</strong> — command that modifies user account properties</li>
+      <li><strong>pkill -u</strong> — command that terminates all processes owned by a user, including SSH sessions</li>
+    </ul>
+  </section>
+
+  <section id="ssh-1" aria-labelledby="ssh-h-1">
+    <h2 id="ssh-h-1">1. Preparation</h2>
+    <p>I installed <code>openssh-server</code> and <code>openssh-client</code>, but the client was already installed.</p>
+    <p>Both virtual machines are disconnected from the internet and use a host-only network. Installing the SSH server package on VM 2, which has no GUI, worked successfully from the ISO.</p>
+    <p>For VM 1, which has GNOME, I had to run <code>apt-cdrom add</code> for it to recognize the ISO.</p>
+    <p>Then I started and enabled SSH:</p>
+    <pre><code>sudo systemctl start ssh
+sudo systemctl enable ssh
+sudo systemctl status ssh</code></pre>
+    <p>I was able to connect to the server (VM 2) by running the following command on the client (VM 1):</p>
+    <pre><code>ssh debian2@192.168.56.102</code></pre>
+  </section>
+
+  <section id="ssh-2" aria-labelledby="ssh-h-2">
+    <h2 id="ssh-h-2">2. Changed port 22 to 143</h2>
+    <pre><code>sudo nano /etc/ssh/sshd_config</code></pre>
+    <p>I edited the line that said <code>#Port 22</code> to <code>Port 143</code>. Then, I restarted the network on VM 2.</p>
+    <pre><code>sudo systemctl restart networking ssh</code></pre>
+    <p>And on VM 1, I ran:</p>
+    <pre><code>ssh debian2@192.168.56.102 -p 143</code></pre>
+  </section>
+
+  <section id="ssh-3" aria-labelledby="ssh-h-3">
+    <h2 id="ssh-h-3">3. Disabled root login</h2>
+    <p>In <code>/etc/ssh/sshd_config</code>, I set <code>PermitRootLogin</code> to <code>no</code>.</p>
+  </section>
+
+  <section id="ssh-4" aria-labelledby="ssh-h-4">
+    <h2 id="ssh-h-4">4. Switched to key-based authentication</h2>
+    <p>I ran these commands on VM 1:</p>
+    <pre><code>ssh-keygen -t rsa -b 4096 -C "vboxuser"
+ssh-copy-id debian2@192.168.56.102 -p 143</code></pre>
+    <p>And I changed these configuration lines in VM 2’s SSH configuration:</p>
+    <pre><code>PubkeyAuthentication yes
+PasswordAuthentication no</code></pre>
+  </section>
+
+  <section id="ssh-5" aria-labelledby="ssh-h-5">
+    <h2 id="ssh-h-5">5. File operations and scoped permissions</h2>
+    <p>Once connected over SSH, I could modify files normally. I wanted to create a user on VM 1 that could modify only certain files. So I ran the following commands on VM 1:</p>
+    <pre><code>sudo useradd -M -p $(openssl passwd hello) vboxuser
+sudo nano .ssh/authorized_keys</code></pre>
+    <p>In <code>authorized_keys</code>, I commented out the existing key.</p>
+    <p>I temporarily re-enabled password authentication in <code>/etc/ssh/sshd_config</code> so I could copy the key to <code>vboxuser@192.168.56.102</code> on VM 2:</p>
+    <pre><code>sudo nano /etc/ssh/sshd_config</code></pre>
+    <pre><code>PasswordAuthentication yes</code></pre>
+    <p>After realizing I could not create the SSH key without a home directory, I ran:</p>
+    <pre><code>sudo mkdir /home/vboxuser
+sudo usermod -m -d /home/vboxuser vboxuser
+sudo usermod -s /bin/bash vboxuser
+sudo usermod -G sudo vboxuser</code></pre>
+    <p class="note">Note: I know <code>usermod</code> accepts multiple parameters. I kept forgetting details such as setting Bash and adding <code>vboxuser</code> to the sudoers group.</p>
+    <p>As <code>vboxuser</code>:</p>
+    <pre><code>sudo chown vboxuser /home/vboxuser</code></pre>
+    <p>After the user <code>vboxuser</code> was created, I made sure it could access <code>debian2</code>’s home folder, read and write the <code>file-read.txt</code> file but not the <code>secrets</code> file.</p>
+    <pre><code>sudo chmod 755 /home/debian2
+sudo chmod 755 file-read.txt
+sudo chmod 700 secrets
+sudo usermod -rG sudo vboxuser</code></pre>
+    <p>I also practiced disconnecting a user’s SSH sessions:</p>
+    <pre><code>sudo pkill -u vboxuser</code></pre>
+    <p>And everything worked as intended.</p>
+  </section>
+
+  <section id="ssh-6" aria-labelledby="ssh-h-6">
+    <h2 id="ssh-h-6">6. Key takeaways</h2>
+    <ul>
+      <li><strong>Harden SSH in layers.</strong> Custom port, no root login, and key-only auth work together; none of them is sufficient alone.</li>
+      <li><strong>Home directories matter for key-based auth.</strong> <code>useradd -M</code> leaves SSH nowhere to read <code>authorized_keys</code>.</li>
+      <li><strong>Scope permissions deliberately.</strong> <code>chmod 755</code> on the home folder and <code>chmod 700</code> on sensitive files limits what a new user can reach.</li>
+      <li><strong>Know how to revoke access.</strong> <code>pkill -u</code> ends a user’s active sessions immediately.</li>
+      <li><strong>ISO installs work offline.</strong> With no internet, <code>apt-cdrom add</code> lets a GNOME VM recognize the ISO as a package source.</li>
+    </ul>
+  </section>
+
+</article>
+</main>
+
+<footer class="site">
+  <p>© 2026 Raquel Soares. Lab journal available in English, Brazilian Portuguese, and Uruguayan Spanish.</p>
+</footer>
+
+<button id="back-to-top" type="button" aria-label="Back to top" title="Back to top">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="6 15 12 9 18 15"></polyline>
+  </svg>
+</button>
+<script>
+  (function () {
+    var btn = document.getElementById('back-to-top');
+    if (!btn) return;
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var threshold = 300;
+
+    function toggle() {
+      if (window.scrollY > threshold) {
+        btn.classList.add('is-visible');
+      } else {
+        btn.classList.remove('is-visible');
+      }
+    }
+
+    btn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+
+    window.addEventListener('scroll', toggle, { passive: true });
+    toggle();
+  })();
+</script>
+</body>
+</html>

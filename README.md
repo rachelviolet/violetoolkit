@@ -6,5 +6,5 @@ Do you lack a keyboard or a mouse?
 Are you using legacy browsers? Fear not! This website still works.
 Smaller screens and older devices may view a limited version of the website.
 
-Current version: 25.06A (Updated on June 1, 2025)
+Current version: 26.11B (Updated on November 15, 2026)
 License: GPLv3
